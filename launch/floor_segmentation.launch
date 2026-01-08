@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<launch>
+  <node pkg="floor_segmentation" type="floor_segmentation" name="floor_segmentation_node"/>
+</launch>
