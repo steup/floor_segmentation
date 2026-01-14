@@ -15,6 +15,8 @@ find_package(catkin REQUIRED COMPONENTS
   sensor_msgs
   image_transport
 )
+
+set(Torch_DIR "/opt/libtorch/share/cmake/Torch")
 find_package(Torch REQUIRED)
 
 ###################################
