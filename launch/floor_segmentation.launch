@@ -1,4 +1,19 @@
 <?xml version="1.0"?>
 <launch>
-  <node pkg="floor_segmentation" type="floor_segmentation" name="floor_segmentation_node"/>
+  <arg name="image_topic" default="image_raw"/>
+  <arg name="overlay_topic" default="segmentation/overlay" />
+  <arg name="segmentation_topic" default="segmentation/mask" />
+  <arg name="transport" default="raw" />
+
+  <arg name="model_directory" default="$(find floor_segmentation)/models" />
+  <arg name="model_name" default="floor_segmentation_model.pth" />
+
+  <node pkg="floor_segmentation" type="floor_segmentation" name="floor_segmentation_node">
+    <remap from="image" to="$(arg image_topic)" />
+    <remap from="overlay" to="$(arg overlay_topic)" />
+    <remap from="segm" to="$(arg segmentation_topic)" />
+
+    <param name="model" value="$(arg model_directory)/$(arg model_name)" />
+    <param name="image_transport" value="$(arg transport)" />
+  </node>
 </launch>

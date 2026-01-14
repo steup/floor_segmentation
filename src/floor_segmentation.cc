@@ -23,11 +23,16 @@ struct FloorSegmentationNode {
     model.to(torch::kCUDA);
     model.eval();
 
+    std::string transport;
+    pnh.param<std::string>("image_transport", transport, "raw");
+
     segm_pub_ = it.advertise("segm", 10);
     overlay_pub_ = it.advertise("overlay", 10);
 
-    image_sub_ =
-        it.subscribe("image", 1, &FloorSegmentationNode::imageCallback, this);
+    // Since this node is intended to run on a seperate machine (vision vs
+    // nav-pc) Subscribe to the compressed topic in order to reduce bandwidth
+    image_sub_ = it.subscribe("image", 1, &FloorSegmentationNode::imageCallback,
+                              this, image_transport::TransportHints(transport));
   }
 
   ~FloorSegmentationNode() = default;
