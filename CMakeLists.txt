@@ -46,9 +46,9 @@ include_directories(
   ${catkin_INCLUDE_DIRS}
 )
 
-add_executable(floor_segmentation_node src/floor_segmentation.cc)
-set_property(TARGET floor_segmentation_node PROPERTY CXX_STANDARD 17)
-target_link_libraries(floor_segmentation_node 
+add_executable(${PROJECT_NAME} src/floor_segmentation.cc)
+set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 17)
+target_link_libraries(${PROJECT_NAME} 
   ${catkin_LIBRARIES}
   ${TORCH_LIBRARIES}
 )
