@@ -9,6 +9,8 @@
 #include <torch/script.h>
 #include <torch/torch.h>
 
+namespace fs = std::filesystem;
+
 struct FloorSegmentationNode {
   FloorSegmentationNode() {
 
@@ -19,26 +21,43 @@ struct FloorSegmentationNode {
     std::string model_path;
     pnh.getParam("model", model_path);
 
-    model = torch::jit::load(model_path);
-    model.to(torch::kCUDA);
-    model.eval();
+    if (fs::exists(model_path)) {
+      ROS_INFO_STREAM("[Vision|FloorSegm] Loading model from: " << model_path);
+      model_ = torch::jit::load(model_path);
+      model_.eval();
 
-    std::string transport;
-    pnh.param<std::string>("image_transport", transport, "raw");
-
+      if (torch::cuda::is_available()) {
+        ROS_INFO_STREAM("[Vision|FloorSegm] Using CUDA for inference");
+        model_.to(torch::kCUDA);
+      } else {
+        ROS_WARN_STREAM(
+            "[Vision|FloorSegm] CUDA not available, using CPU for inference");
+        model_.to(torch::kCPU);
+      }
+    } else {
+      ROS_ERROR_STREAM(
+          "[Vision|FloorSegm] Model path does not exist: " << model_path);
+      exit(1);
+    }
+    
     segm_pub_ = it.advertise("segm", 10);
     overlay_pub_ = it.advertise("overlay", 10);
-
+    
     // Since this node is intended to run on a seperate machine (vision vs
     // nav-pc) Subscribe to the compressed topic in order to reduce bandwidth
+    std::string transport{"raw"};
+    pnh.param<std::string>("image_transport", transport, transport);
     image_sub_ = it.subscribe("image", 1, &FloorSegmentationNode::imageCallback,
                               this, image_transport::TransportHints(transport));
+  
+    ROS_INFO_STREAM("[Vision|FloorSegm] Startup :)");
   }
 
   ~FloorSegmentationNode() = default;
 
 protected:
   void imageCallback(const sensor_msgs::ImageConstPtr &msg) {
+    ROS_INFO_STREAM_ONCE("[Vision|FloorSegm] Image callback ");
     try {
       cv::Mat image =
           cv_bridge::toCvShare(msg, sensor_msgs::image_encodings::RGB8)->image;
@@ -49,14 +68,16 @@ protected:
                    .unsqueeze(0)
                    .to(torch::kFloat)
                    .div(255.0)
-                   .sub(mean)
-                   .div(std)
-                   .to(torch::kCUDA);
+                   .sub(mean_)
+                   .div(std_);
+      if (torch::cuda::is_available()) {
+        tensor = tensor.to(torch::kCUDA);
+      }
 
       std::vector<torch::jit::IValue> inputs;
       inputs.push_back(tensor);
 
-      auto output = model.forward(inputs).toTensor();
+      auto output = model_.forward(inputs).toTensor();
 
       // Collapse output into a binary prediction (assuming argmax(1) for class
       // indices) and move to CPU
@@ -101,10 +122,10 @@ private:
   image_transport::Subscriber image_sub_;
 
   // ImageNet Statistics
-  torch::Tensor mean = torch::tensor({0.485, 0.456, 0.406}).view({1, 3, 1, 1});
-  torch::Tensor std = torch::tensor({0.229, 0.224, 0.225}).view({1, 3, 1, 1});
+  torch::Tensor mean_ = torch::tensor({0.485, 0.456, 0.406}).view({1, 3, 1, 1});
+  torch::Tensor std_ = torch::tensor({0.229, 0.224, 0.225}).view({1, 3, 1, 1});
 
-  torch::jit::script::Module model;
+  torch::jit::script::Module model_;
 };
 
 int main(int argc, char **argv) {
