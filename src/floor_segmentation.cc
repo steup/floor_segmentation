@@ -47,7 +47,10 @@ struct FloorSegmentationNode {
     // nav-pc) Subscribe to the compressed topic in order to reduce bandwidth
     std::string transport{"raw"};
     pnh.param<std::string>("image_transport", transport, transport);
-    image_sub_ = it.subscribe("image", 1, &FloorSegmentationNode::imageCallback,
+    // NOTE: something about subscribing to compressed images trips up topic remapping
+    // s.t. wwe need to manually resolve the generic topic ('image') to the remapping
+    // for everything to work as intended
+    image_sub_ = it.subscribe(nh.resolveName("image"), 1, &FloorSegmentationNode::imageCallback,
                               this, image_transport::TransportHints(transport));
   
     ROS_INFO_STREAM("[Vision|FloorSegm] Startup :)");
