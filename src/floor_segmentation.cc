@@ -41,7 +41,6 @@ struct FloorSegmentationNode {
     }
     
     segm_pub_ = it.advertise("segm", 10);
-    overlay_pub_ = it.advertise("overlay", 10);
     
     // Since this node is intended to run on a seperate machine (vision vs
     // nav-pc) Subscribe to the compressed topic in order to reduce bandwidth
@@ -94,41 +93,24 @@ protected:
       // Scale Value Range ([0, 1] -> [0, 255]) for visualization
       segm *= 255;
 
-      // Publish segm
       if (segm_pub_.getNumSubscribers()) {
         auto segm_msg = cv_bridge::CvImage(msg->header, "mono8", segm);
         segm_pub_.publish(segm_msg.toImageMsg());
       }
 
-      // Publish overlay
-      if (overlay_pub_.getNumSubscribers()) {
-        // Produce an overlay of the segm on the original image
-        cv::Mat overlay;
-        image.copyTo(overlay);
-
-        cv::Mat colored_segm = cv::Mat::zeros(image.size(), image.type());
-        colored_segm.setTo(cv::Scalar(0, 255, 0), segm); // BGR
-        cv::addWeighted(overlay, 1.0, colored_segm, 0.5, 0, overlay);
-
-        auto overlay_msg = cv_bridge::CvImage(msg->header, "rgb8", overlay);
-        overlay_pub_.publish(overlay_msg.toImageMsg());
-      }
-
-    } catch (std::runtime_error &e) {
+    } catch (const std::exception &e) {
       ROS_ERROR_STREAM("[Vision|FloorSegm]" << e.what());
-    }
+    } 
   }
 
 private:
   image_transport::Publisher segm_pub_;
-  image_transport::Publisher overlay_pub_;
   image_transport::Subscriber image_sub_;
 
+  torch::jit::script::Module model_;
   // ImageNet Statistics
   torch::Tensor mean_ = torch::tensor({0.485, 0.456, 0.406}).view({1, 3, 1, 1});
   torch::Tensor std_ = torch::tensor({0.229, 0.224, 0.225}).view({1, 3, 1, 1});
-
-  torch::jit::script::Module model_;
 };
 
 int main(int argc, char **argv) {
