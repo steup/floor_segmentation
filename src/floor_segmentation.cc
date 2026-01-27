@@ -40,7 +40,7 @@ struct FloorSegmentationNode {
       exit(1);
     }
     
-    segm_pub_ = it.advertise("segm", 10);
+    segm_pub_ = it.advertise(nh.resolveName("segm"), 10);
     
     // Since this node is intended to run on a seperate machine (vision vs
     // nav-pc) Subscribe to the compressed topic in order to reduce bandwidth
