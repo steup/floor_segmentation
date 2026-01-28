@@ -10,9 +10,11 @@
 #include <torch/torch.h>
 
 namespace fs = std::filesystem;
+using sensor_msgs::image_encodings::RGB8;
+using sensor_msgs::image_encodings::MONO8;
 
-struct FloorSegmentationNode {
-  FloorSegmentationNode() {
+struct FloorSegmentation {
+  FloorSegmentation() {
 
     ros::NodeHandle nh;
     ros::NodeHandle pnh("~");
@@ -49,20 +51,19 @@ struct FloorSegmentationNode {
     // NOTE: something about subscribing to compressed images trips up topic remapping
     // s.t. wwe need to manually resolve the generic topic ('image') to the remapping
     // for everything to work as intended
-    image_sub_ = it.subscribe(nh.resolveName("image"), 1, &FloorSegmentationNode::imageCallback,
+    image_sub_ = it.subscribe(nh.resolveName("image"), 1, &FloorSegmentation::imageCallback,
                               this, image_transport::TransportHints(transport));
   
     ROS_INFO_STREAM("[Vision|FloorSegm] Startup :)");
   }
 
-  ~FloorSegmentationNode() = default;
+  ~FloorSegmentation() = default;
 
 protected:
   void imageCallback(const sensor_msgs::ImageConstPtr &msg) {
     ROS_INFO_STREAM_ONCE("[Vision|FloorSegm] Image callback ");
     try {
-      cv::Mat image =
-          cv_bridge::toCvShare(msg, sensor_msgs::image_encodings::RGB8)->image;
+      cv::Mat image = cv_bridge::toCvShare(msg, RGB8)->image;
 
       torch::Tensor tensor = torch::from_blob(
           image.data, {image.rows, image.cols, 3}, torch::kByte);
@@ -94,7 +95,7 @@ protected:
       segm *= 255;
 
       if (segm_pub_.getNumSubscribers()) {
-        auto segm_msg = cv_bridge::CvImage(msg->header, "mono8", segm);
+        auto segm_msg = cv_bridge::CvImage(msg->header, MONO8, segm);
         segm_pub_.publish(segm_msg.toImageMsg());
       }
 
@@ -116,7 +117,7 @@ private:
 int main(int argc, char **argv) {
   ros::init(argc, argv, "floor_segmentation_node");
 
-  FloorSegmentationNode node;
+  FloorSegmentation node;
   ros::spin();
   return 0;
 }
